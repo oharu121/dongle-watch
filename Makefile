@@ -10,9 +10,9 @@ watch:
 log:
 	@cat $(LOG) 2>/dev/null || echo "No log yet. Run: make watch"
 
-## Show only lines where something was down
+## Show only lines where something was down or slow
 hangs:
-	@grep -E "start|=down|route=en0|route=none" $(LOG) 2>/dev/null || echo "No hangs logged."
+	@grep -E "start|=down|=slow|route=en0|route=none" $(LOG) 2>/dev/null || echo "No hangs logged."
 
 ## Delete the log
 clear:

@@ -14,9 +14,9 @@ watchdog:
 log:
 	@cat $(LOG) 2>/dev/null || echo "No log yet. Run: make watch"
 
-## Show only lines where something was down or slow
+## Show only lines where something went down or slow, or the dongle was rebooted
 hangs:
-	@grep -E "start|=down|=slow|route=en0|route=none|reboot" $(LOG) 2>/dev/null || echo "No hangs logged."
+	@grep -E "start|=down|=slow|route=en0|route=none|reboot" $(LOG) 2>/dev/null | grep -v " tick$$" || echo "No hangs logged."
 
 ## Delete the log
 clear:

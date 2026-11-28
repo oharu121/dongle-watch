@@ -20,11 +20,11 @@ A login-based design was considered and dropped: three wrong logins in a row fac
 ## Changes
 
 1. **Signal on every line.** `signal()` calls `/action/GetRFParameters` through a new `api()` helper and appends `rsrp=<dBm> rsrq=<dB> sinr=<dB>` to each log line, or `signal=?` when the dongle does not answer.
-2. **Heartbeat.** A line is written when a state word changes and at least once every 60 seconds (`HEARTBEAT`), so signal drift shows even while the state holds.
+2. **Heartbeat.** A line is written when a state word changes, and about once every 60 seconds (`HEARTBEAT`) in between, ending in `tick`, so signal drift shows even while the state holds. The signal is fetched only when a line is written.
 3. **CSRF-aware API helper.** `api()` fetches a token from `/goform/x_csrf_token` into a temporary cookie jar (removed on exit) and POSTs to the given path with `X-Csrf-Token`.
-4. **Watchdog.** With `WATCHDOG=1`, the script tracks how long the internet has been `slow` or `down` while the dongle answers and carries the default route. After `WATCHDOG_AFTER` seconds (default 120) it POSTs `/action/reboot` and logs `reboot: internet bad for <n>s`, at most once per `WATCHDOG_COOLDOWN` seconds (default 600). The dongle's interface is found by its `192.168.8.x` address, so no `en8` is hard-coded.
-5. **`SLOW_MS` overridable** from the environment, which made it possible to force the watchdog in testing.
-6. **`make watchdog`** target, `make hangs` now also matches `reboot` lines, and README sections on the signal fields, how to read them during a hang, the watchdog, and a Settings table of every environment variable with its default.
+4. **Watchdog.** With `WATCHDOG=1`, the script tracks how long the internet has been `slow` or `down` while the dongle answers and carries the default route. After `WATCHDOG_AFTER` seconds (default 120) it POSTs `/action/reboot` and logs `reboot: internet bad for <n>s`, at most once per `WATCHDOG_COOLDOWN` seconds (default 600). The cooldown starts on every attempt, so a dongle that begins rebooting before it answers is not rebooted again two minutes later. `dongle_in_use()` finds the dongle's interface by its hardware port name, `UD-USC1`, from `networksetup -listallhardwareports`, and requires both the default route and the route to `192.168.8.1` to use it, so a Wi-Fi router on the same subnet is never taken for the dongle.
+5. **`SLOW_MS`, `WATCHDOG_AFTER` and `WATCHDOG_COOLDOWN` overridable** from the environment; a value that is not a whole number falls back to its default. An overridable `SLOW_MS` made it possible to force the watchdog in testing.
+6. **`make watchdog`** target, `make hangs` now also matches `reboot` lines and drops `tick` lines, and README sections on the signal fields, how to read them during a hang, the watchdog, and a Settings table of every environment variable with its default.
 7. **`.gitignore`** now ignores `.claude`.
 
 ## Files Modified
@@ -44,7 +44,10 @@ A login-based design was considered and dropped: three wrong logins in a row fac
 | Dongle unplugged or rebooting | `gw=down`, signal is not queried, line shows `signal=?`, watchdog does not arm |
 | Wi-Fi carries the default route | Watchdog does not arm, because the Mac is not using the dongle |
 | Internet stays bad after a reboot | No second reboot until `WATCHDOG_COOLDOWN` (10 min) has passed |
-| Dongle refuses the reboot or does not answer | Logs `reboot failed: dongle refused or did not answer`; tries again after another `WATCHDOG_AFTER` of bad internet |
+| Dongle refuses the reboot or does not answer | Logs `reboot failed: dongle refused or did not answer`; the cooldown still applies, so the next attempt waits `WATCHDOG_COOLDOWN` |
+| Wi-Fi router also at `192.168.8.1`, dongle unplugged | Watchdog does not arm: the default route is not on the `UD-USC1` port |
+| On Wi-Fi with the dongle idle | `tick` lines every minute match `route=en0`, but `make hangs` drops them |
+| `SLOW_MS=800ms` or another non-number | Falls back to 500 instead of breaking the `slow` comparison |
 | `make watch` (no watchdog) | Never calls `/action/reboot`; the interface lookup is skipped entirely |
 | Watchdog and factory reset | The script never calls `/goform/reset` |
 
@@ -56,4 +59,13 @@ A login-based design was considered and dropped: three wrong logins in a row fac
 
 ## Breaking Changes
 
-None. Log lines gain fields at the end and a heartbeat line appears each minute; the existing fields and `make hangs` filter are unchanged.
+None. Log lines gain fields at the end, and a `tick` line appears about once a minute; the existing fields keep their names and order. `make hangs` now also shows `slow` and `reboot` lines and leaves out `tick` lines.
+
+## Review Fixes
+
+The code review before merge caught four things, fixed in a follow-up commit:
+
+1. **Wrong device.** The first version found the dongle's interface by its `192.168.8.x` address, so a Wi-Fi router on the same subnet could have received the reboot. It now matches the `UD-USC1` hardware port.
+2. **Cooldown skipped.** The cooldown started only on a confirmed reboot; a dongle that went down before answering would have been rebooted every two minutes. It now starts on every attempt.
+3. **`make hangs` flooded.** Heartbeat lines on Wi-Fi matched `route=en0` every minute. They now end in `tick` and the filter drops them.
+4. **Smaller items.** The signal is fetched only when a line is written, numeric settings are validated, and the README's reboot time now reads "about a minute".

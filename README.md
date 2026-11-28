@@ -2,14 +2,15 @@
 
 Catches the moment the UD-USC1 LTE dongle's connection hangs, and records which hop broke.
 
-Every few seconds it checks three hops and writes a line to `logs/dongle-watch.log` only when one of them changes state. Each line also ends with the packet loss and average round trip to `1.1.1.1` at that moment, for example `loss=40% rtt=320ms`.
+Every few seconds it checks three hops and writes a line to `logs/dongle-watch.log` when one of them changes state, and at least once a minute. Each line also ends with the packet loss and average round trip to `1.1.1.1` and the dongle's signal at that moment, for example `loss=40% rtt=320ms rsrp=-105 rsrq=-17 sinr=10`.
 
 | Field   | What it checks                          |
 | ------- | --------------------------------------- |
 | `gw`    | The dongle itself, at `192.168.8.1`     |
-| `net`   | The internet by IP: 5 pings to `1.1.1.1`, reported as `up`, `slow` (any loss, or average round trip of 500 ms or more) or `down` (all lost) |
+| `net`   | The internet by IP: 5 pings to `1.1.1.1`, reported as `up`, `slow` (any loss, or average round trip of 500 ms or more; change the threshold with `SLOW_MS`) or `down` (all lost) |
 | `dns`   | Name resolution for `example.com`, asked of `1.1.1.1` directly so a local DNS proxy's cache cannot hide an outage |
 | `route` | Which Mac interface carries the default route |
+| `rsrp`, `rsrq`, `sinr` | Signal strength (dBm), signal quality (dB) and signal-to-noise ratio (dB), read from the dongle's admin API. Closer to zero is better for RSRP and RSRQ; higher is better for SINR |
 
 ## When you are out
 
@@ -42,16 +43,44 @@ Find the line logged at the time of the hang:
 | `gw=up net=up dns=down`  | DNS only, fixable on the Mac                                            |
 | `route=en0`              | The Mac switched to Wi-Fi, so the dongle was not in use                 |
 | `route=none`             | The Mac had no network at all                                           |
+| `reboot:`                | The watchdog rebooted the dongle; see [Watchdog](#watchdog)             |
 
 A line with `gw=down` right after you plug the dongle in is normal: it takes about a minute to boot.
+
+Compare the signal fields across the hang. If RSRP and SINR fall when `net` turns `slow`, the radio side is the cause (location, band, building). If they hold steady while `net` degrades, the problem is in the dongle itself, such as heat.
+
+## Watchdog
+
+The UD-USC1 does not restart itself after a fault; the maker recommends monitoring it from the computer and restarting it. `make watchdog` runs the same watcher and also reboots the dongle when all of these hold:
+
+1. **The dongle carries the default route**, so the Mac is actually using it.
+2. **The dongle answers** at `192.168.8.1`, so it is up and reachable.
+3. **The internet has been `slow` or `down` for 2 minutes** without a break.
+
+It reboots at most once every 10 minutes and writes a `reboot:` line to the log. A reboot takes about 25 seconds. Override the timings with `WATCHDOG_AFTER` and `WATCHDOG_COOLDOWN` in seconds, for example `WATCHDOG_AFTER=60 make watchdog`.
+
+The dongle's admin API accepts the reboot without a login, so the watchdog needs no password. It never calls the factory-reset endpoint.
 
 ## Commands
 
 | Command      | What it does                               |
 | ------------ | ------------------------------------------ |
 | `make watch` | Start watching; Ctrl-C stops it            |
+| `make watchdog` | Watch, and reboot the dongle after 2 minutes of bad internet |
 | `make log`   | Show the full log                          |
-| `make hangs` | Show only the lines where something was down or slow |
+| `make hangs` | Show only the lines where something was down or slow, or the dongle was rebooted |
 | `make clear` | Delete the log                             |
 
 The log keeps growing across runs; each run begins with a `start` line.
+
+## Settings
+
+Set these in front of the command, for example `SLOW_MS=800 make watch`.
+
+| Variable            | Default                  | What it sets |
+| ------------------- | ------------------------ | ------------ |
+| `LOG`               | `logs/dongle-watch.log`  | Where the log is written |
+| `SLOW_MS`           | `500`                    | Average round trip, in ms, at which `net` counts as `slow` |
+| `WATCHDOG`          | `0` (`1` with `make watchdog`) | `1` turns on the reboot watchdog |
+| `WATCHDOG_AFTER`    | `120`                    | Seconds of bad internet before the watchdog reboots the dongle |
+| `WATCHDOG_COOLDOWN` | `600`                    | Minimum seconds between two reboots |

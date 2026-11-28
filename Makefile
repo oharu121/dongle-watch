@@ -1,10 +1,14 @@
 LOG := logs/dongle-watch.log
 
-.PHONY: watch log hangs clear
+.PHONY: watch watchdog log hangs clear
 
 ## Start watching the connection (Ctrl-C to stop)
 watch:
 	@bash ./dongle-watch.sh
+
+## Watch, and reboot the dongle after 2 minutes of bad internet (Ctrl-C to stop)
+watchdog:
+	@WATCHDOG=1 bash ./dongle-watch.sh
 
 ## Show the full log
 log:
@@ -12,7 +16,7 @@ log:
 
 ## Show only lines where something was down or slow
 hangs:
-	@grep -E "start|=down|=slow|route=en0|route=none" $(LOG) 2>/dev/null || echo "No hangs logged."
+	@grep -E "start|=down|=slow|route=en0|route=none|reboot" $(LOG) 2>/dev/null || echo "No hangs logged."
 
 ## Delete the log
 clear:

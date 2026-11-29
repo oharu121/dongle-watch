@@ -34,7 +34,7 @@ Three ways were weighed. Launching the script directly costs one line, since it 
 | Scenario | Behavior |
 | -------- | -------- |
 | Agent installed with v0.2.0 | Keeps showing as `bash` until `make install` is run again; CHANGELOG says so |
-| Script loses its executable bit (e.g. copied without modes) | launchd cannot start it; `make status` reports installed but not running and `logs/launchd.err` holds the error. Git tracks the file as `100755` |
+| Script loses its executable bit (e.g. copied without modes) | launchd cannot start it; `make status` reports installed but not running. The exec failure is likely logged by launchd in the system log (`log show --last 5m --predicate 'subsystem == "com.apple.xpc.launchd"'`) rather than in `logs/launchd.err`, which the script never got to write. Git tracks the file as `100755` |
 | Owner switches the item off in System Settings | macOS stops it from starting; README says to leave it on |
 | `make install` while a manual watcher runs | Still refuses: the agent's process command line is still `/bin/bash …/dongle-watch.sh`, which the foreground check expects |
 

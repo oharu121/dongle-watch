@@ -5,9 +5,10 @@
 <dict>
   <key>Label</key>
   <string>@LABEL@</string>
+  <!-- The script itself, not /bin/bash: macOS names the item in Login Items
+       (Allow in the Background) after this program, so it reads dongle-watch.sh, not bash. -->
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/bash</string>
     <string>@REPO@/dongle-watch.sh</string>
   </array>
   <key>EnvironmentVariables</key>

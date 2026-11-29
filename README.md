@@ -14,6 +14,10 @@ Every few seconds it checks three hops and writes a line to `logs/dongle-watch.l
 
 ## When you are out
 
+With the [automatic start](#automatic-start) installed, plugging in the dongle is enough: a notification says "Watching UD-USC1", and the watchdog runs until you unplug it. When the network hangs, note the time and check `make hangs` a minute later.
+
+Without it:
+
 1. Plug in the dongle and wait for the LED to turn steady blue.
 2. Open Terminal and start the watcher:
 
@@ -44,6 +48,7 @@ Find the line logged at the time of the hang:
 | `route=en0`              | The Mac switched to Wi-Fi, so the dongle was not in use                 |
 | `route=none`             | The Mac had no network at all                                           |
 | `reboot:`                | The watchdog rebooted the dongle; see [Watchdog](#watchdog)             |
+| `plugged`, `unplugged`   | The dongle was plugged in or out; see [Automatic start](#automatic-start) |
 
 A line with `gw=down` right after you plug the dongle in is normal: it takes about a minute to boot.
 
@@ -61,15 +66,38 @@ It tries at most once every 10 minutes and writes a `reboot:` line to the log (o
 
 The dongle's admin API accepts the reboot without a login, so the watchdog needs no password. It never calls the factory-reset endpoint.
 
+## Automatic start
+
+`make install` runs the watchdog in the background from now on, with no Terminal window. A per-user launchd agent (`~/Library/LaunchAgents/dongle-watch.plist`) starts it at login and restarts it if it crashes. While the dongle is unplugged it only checks every 5 seconds whether it has been plugged in, and writes nothing to the log.
+
+It tells you what it does with macOS notifications:
+
+| Notification | When |
+| ------------ | ---- |
+| Watching UD-USC1 | The dongle was plugged in and the watchdog started on it |
+| UD-USC1 unplugged, stopped watching | The dongle was unplugged |
+| Rebooted UD-USC1 after … of bad internet | The watchdog rebooted the dongle |
+| Tried to reboot UD-USC1, but it did not answer | A reboot attempt failed |
+
+The notifications are posted through AppleScript, so macOS shows them under **Script Editor**. If none appear, open System Settings → Notifications → Script Editor and allow them; a Focus mode also hides them.
+
+`make status` says whether it is running and shows the last log line. `make uninstall` turns it off; `make install` turns it on again. While it is installed, `make watch` and `make watchdog` refuse to start, so two watchers never share the log. If it is installed but not running, `logs/launchd.err` holds the reason.
+
+The agent points at this folder, so run `make install` again after moving the repo.
+
 ## Commands
 
 | Command      | What it does                               |
 | ------------ | ------------------------------------------ |
 | `make watch` | Start watching; Ctrl-C stops it            |
 | `make watchdog` | Watch, and reboot the dongle after 2 minutes of bad internet |
+| `make install` | Run the watchdog in the background whenever the dongle is plugged in; see [Automatic start](#automatic-start) |
+| `make uninstall` | Stop and remove the background watchdog |
+| `make status` | Say whether the background watchdog is running, and show the last log line |
 | `make log`   | Show the full log                          |
-| `make hangs` | Show only the lines where something went down or slow, or the dongle was rebooted (`tick` lines are left out) |
+| `make hangs` | Show only the lines where something went down or slow, the dongle was plugged in or out, or it was rebooted (`tick` lines are left out) |
 | `make clear` | Delete the log                             |
+| `make lint`  | Check the scripts with `bash -n` and shellcheck (uses `shellcheck` on PATH, else `uvx`) |
 
 The log keeps growing across runs; each run begins with a `start` line.
 
@@ -84,3 +112,8 @@ Set these in front of the command, for example `SLOW_MS=800 make watch`.
 | `WATCHDOG`          | `0` (`1` with `make watchdog`) | `1` turns on the reboot watchdog |
 | `WATCHDOG_AFTER`    | `120`                    | Seconds of bad internet before the watchdog reboots the dongle |
 | `WATCHDOG_COOLDOWN` | `600`                    | Minimum seconds between two reboots |
+| `AUTO`              | `0` (`1` with `make install`) | `1` idles while the dongle is unplugged and logs `plugged`/`unplugged` |
+| `NOTIFY`            | `0` (`1` with `make install`) | `1` posts a notification on plug-in, unplug and every reboot attempt |
+| `DONGLE_PORT`       | `UD-USC1`                | The dongle's name among macOS's network hardware ports |
+
+The background watchdog takes its settings from `launchd/dongle-watch.plist.in`; edit them there and run `make install` again.

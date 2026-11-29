@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- `make install` runs the watchdog in the background through a per-user launchd agent, from login on, whenever the dongle is plugged in. `make uninstall` removes it and `make status` says whether it is running.
+- In the background the watcher idles while the dongle is unplugged and logs `plugged` and `unplugged` lines, which `make hangs` also shows.
+- macOS notifications when the dongle is plugged in or out and on every reboot attempt.
+- `AUTO`, `NOTIFY` and `DONGLE_PORT` settings.
+- `make lint` checks the scripts with `bash -n` and shellcheck, using `shellcheck` from PATH or, failing that, `uvx`.
+
+### Changed
+
+- `make watch` and `make watchdog` refuse to start while the background watchdog is installed.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
@@ -23,5 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DNS is checked against `1.1.1.1` directly, so a local DNS proxy's cache can no longer report DNS as up during an outage.
 - `make hangs` also shows `slow` lines and watchdog reboots, and leaves out `tick` lines.
 
-[Unreleased]: https://github.com/oharu121/dongle-watch/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/oharu121/dongle-watch/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/oharu121/dongle-watch/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/oharu121/dongle-watch/releases/tag/v0.1.0

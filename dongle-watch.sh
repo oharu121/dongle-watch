@@ -11,9 +11,13 @@
 # With WATCHDOG=1 it also reboots the dongle when the internet has been bad
 # for WATCHDOG_AFTER seconds while the Mac is using it. The UD-USC1 never
 # restarts itself, and its admin API takes a reboot without a login.
+#
+# With AUTO=1 (set by the launchd agent, see `make install`) it idles while
+# the dongle is unplugged and logs "plugged"/"unplugged" as it comes and goes.
+# With NOTIFY=1 it also posts a macOS notification on those and on reboots.
 LOG="${LOG:-$(dirname "$0")/logs/dongle-watch.log}"
 DONGLE=192.168.8.1
-DONGLE_PORT=UD-USC1   # the dongle's name under macOS Network hardware ports
+DONGLE_PORT="${DONGLE_PORT:-UD-USC1}"   # the dongle's name under macOS Network hardware ports
 HEARTBEAT=60
 
 # Prints $1 when it is a whole number, else the default $2.
@@ -22,6 +26,8 @@ SLOW_MS=$(number_or "$SLOW_MS" 500)
 WATCHDOG="${WATCHDOG:-0}"
 WATCHDOG_AFTER=$(number_or "$WATCHDOG_AFTER" 120)
 WATCHDOG_COOLDOWN=$(number_or "$WATCHDOG_COOLDOWN" 600)
+AUTO="${AUTO:-0}"
+NOTIFY="${NOTIFY:-0}"
 mkdir -p "$(dirname "$LOG")"
 JAR=$(mktemp -t dongle-watch)
 trap 'rm -f "$JAR"' EXIT
@@ -54,20 +60,61 @@ signal() {
 
 log() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 
+# Posts a macOS notification titled $1 with body $2 when NOTIFY=1. Both go in
+# as arguments, so no text is ever parsed as AppleScript. The notification
+# shows under Script Editor, which may need notifications allowed once.
+notify() {
+  [ "$NOTIFY" = 1 ] || return 0
+  osascript -e 'on run argv' \
+    -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
+    -e 'end run' "$1" "$2" >/dev/null 2>&1 || true
+}
+
+# Prints the dongle's device (en8, say) from macOS's hardware ports, or nothing.
+dongle_device() {
+  networksetup -listallhardwareports 2>/dev/null |
+    awk -v name="Hardware Port: $DONGLE_PORT" '$0 == name { getline; print $2 }'
+}
+
+# Succeeds when the dongle is plugged in: its device exists right now. The
+# device name is cached in DEV, since networksetup is slow and this runs every
+# loop; it is looked up again only when the cached device stops answering.
+DEV=""
+dongle_present() {
+  [ -n "$DEV" ] && ifconfig "$DEV" >/dev/null 2>&1 && return 0
+  DEV=$(dongle_device)
+  [ -n "$DEV" ] && ifconfig "$DEV" >/dev/null 2>&1
+}
+
 # Succeeds when the default route runs over the dongle's own port, and so does
 # the route to $DONGLE. Matching by port name rather than by 192.168.8.x keeps
 # a Wi-Fi router on the same subnet from being taken for the dongle.
 dongle_in_use() {
   local port
-  port=$(networksetup -listallhardwareports 2>/dev/null |
-    awk -v name="Hardware Port: $DONGLE_PORT" '$0 == name { getline; print $2 }')
+  port=$(dongle_device)
   [ -n "$port" ] && [ "$1" = "$port" ] &&
     [ "$(route -n get "$DONGLE" 2>/dev/null | awk '/interface:/{print $2}')" = "$port" ]
 }
 
-prev=""; last_line=0; bad_since=0; last_reboot=0
-log "start watchdog=$WATCHDOG"
+prev=""; last_line=0; bad_since=0; last_reboot=0; present=0
+log "start watchdog=$WATCHDOG auto=$AUTO"
 while true; do
+  # Auto mode: sleep while the dongle is unplugged, note when it comes and goes.
+  if [ "$AUTO" = 1 ] && ! dongle_present; then
+    if [ "$present" = 1 ]; then
+      present=0
+      log "unplugged"
+      notify "dongle-watch" "$DONGLE_PORT unplugged, stopped watching"
+    fi
+    sleep 5
+    continue
+  fi
+  if [ "$AUTO" = 1 ] && [ "$present" = 0 ]; then
+    present=1; prev=""; bad_since=0
+    log "plugged $DEV"
+    notify "dongle-watch" "Watching $DONGLE_PORT"
+  fi
+
   now=$(date +%s)
   gw=down; dns=down
   ping -c1 -t2 "$DONGLE" >/dev/null 2>&1 && gw=up
@@ -103,8 +150,10 @@ while true; do
       last_reboot=$now
       if api /action/reboot | grep -q '"retcode":0'; then
         log "reboot: internet bad for $((now - bad_since))s"
+        notify "dongle-watch" "Rebooted $DONGLE_PORT after $((now - bad_since))s of bad internet"
       else
         log "reboot failed: dongle refused or did not answer"
+        notify "dongle-watch" "Tried to reboot $DONGLE_PORT, but it did not answer"
       fi
       bad_since=0
     fi

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
+### Changed
+
+- The background watchdog appears in System Settings' Login Items as `dongle-watch.sh` instead of `bash`. Run `make install` again to pick up the new name.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
@@ -37,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DNS is checked against `1.1.1.1` directly, so a local DNS proxy's cache can no longer report DNS as up during an outage.
 - `make hangs` also shows `slow` lines and watchdog reboots, and leaves out `tick` lines.
 
-[Unreleased]: https://github.com/oharu121/dongle-watch/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/oharu121/dongle-watch/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/oharu121/dongle-watch/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/oharu121/dongle-watch/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/oharu121/dongle-watch/releases/tag/v0.1.0

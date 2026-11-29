@@ -81,7 +81,9 @@ It tells you what it does with macOS notifications:
 
 The notifications are posted through AppleScript, so macOS shows them under **Script Editor**. If none appear, open System Settings → Notifications → Script Editor and allow them; a Focus mode also hides them.
 
-`make status` says whether it is running and shows the last log line. `make uninstall` turns it off; `make install` turns it on again. While it is installed, `make watch` and `make watchdog` refuse to start, so two watchers never share the log. If it is installed but not running, `logs/launchd.err` holds the reason.
+`make status` says whether it is running and shows the last log line. `make uninstall` turns it off; `make install` turns it on again. While it is installed, `make watch` and `make watchdog` refuse to start, and `make install` refuses while a watcher started by hand is running, so two watchers never share the log. If it is installed but not running, `logs/launchd.err` holds the reason.
+
+If the dongle drops off USB while it reboots, an "unplugged" notification and a `plugged` line may follow a reboot. That is the reboot, not you unplugging it; the watchdog's 10-minute cooldown still holds.
 
 The agent points at this folder, so run `make install` again after moving the repo.
 

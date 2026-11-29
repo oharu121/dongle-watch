@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `make watch` and `make watchdog` refuse to start while the background watchdog is installed.
+- `make watch` and `make watchdog` refuse to start while the background watchdog is installed, and `make install` refuses while a watcher started by hand is running.
 
 ## [0.1.0] - 2026-11-28
 

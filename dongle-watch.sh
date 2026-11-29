@@ -90,8 +90,8 @@ dongle_present() {
 # the route to $DONGLE. Matching by port name rather than by 192.168.8.x keeps
 # a Wi-Fi router on the same subnet from being taken for the dongle.
 dongle_in_use() {
-  local port
-  port=$(dongle_device)
+  local port=$DEV   # cached by dongle_present this loop in auto mode
+  [ -n "$port" ] || port=$(dongle_device)
   [ -n "$port" ] && [ "$1" = "$port" ] &&
     [ "$(route -n get "$DONGLE" 2>/dev/null | awk '/interface:/{print $2}')" = "$port" ]
 }
